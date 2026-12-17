@@ -39,6 +39,13 @@ namespace Inmobiliaria.API.Controller
             else
             {
                 propiedad = await _repository.GetBySlugAsync(idOrSlug);
+
+                // Slug viejo o con otro formato: la ficha se identifica por el ID del final
+                if (propiedad == null)
+                {
+                    var idDelSlug = SlugHelper.ExtraerId(idOrSlug);
+                    if (idDelSlug.HasValue) propiedad = await _repository.GetByIdAsync(idDelSlug.Value);
+                }
             }
 
             if (propiedad == null) return NotFound("Propiedad no encontrada");
@@ -121,10 +128,31 @@ namespace Inmobiliaria.API.Controller
 
             await _repository.AddAsync(nuevaPropiedad);
 
-            nuevaPropiedad.Slug = SlugHelper.GenerateSlug(nuevaPropiedad.Titulo, nuevaPropiedad.Id);
+            nuevaPropiedad.Slug = SlugHelper.GenerateSlug(nuevaPropiedad);
             await _repository.UpdateAsync(nuevaPropiedad);
 
             return Ok(new { mensaje = "Propiedad creada con éxito", id = nuevaPropiedad.Id, slug = nuevaPropiedad.Slug });
+        }
+
+        /// <summary>
+        /// Una sola vez: pasa todos los slugs existentes al formato tipo-en-operacion-zona-ID.
+        /// Los enlaces viejos siguen funcionando porque la ficha se resuelve por el ID del final.
+        /// </summary>
+        [HttpPost("normalizar-slugs")]
+        [Authorize]
+        public async Task<IActionResult> NormalizarSlugs()
+        {
+            var todas = await _repository.GetAllAsync();
+            var cambiadas = 0;
+            foreach (var propiedad in todas)
+            {
+                var nuevo = SlugHelper.GenerateSlug(propiedad);
+                if (propiedad.Slug == nuevo) continue;
+                propiedad.Slug = nuevo;
+                await _repository.UpdateAsync(propiedad);
+                cambiadas++;
+            }
+            return Ok(new { total = todas.Count(), cambiadas });
         }
 
         [HttpPost("{id}/imagenes")]
@@ -185,7 +213,8 @@ namespace Inmobiliaria.API.Controller
             propiedad.EstadoOperacion = dto.EstadoOperacion;
             propiedad.Activa = dto.Activa;
             propiedad.EsDestacada = dto.EsDestacada;
-            propiedad.Slug = SlugHelper.GenerateSlug(propiedad.Titulo, propiedad.Id);   
+            // El slug NO se regenera al editar: la URL de una propiedad publicada tiene que ser estable.
+            if (string.IsNullOrWhiteSpace(propiedad.Slug)) propiedad.Slug = SlugHelper.GenerateSlug(propiedad);
 
             // Servicios
             propiedad.TieneAgua = dto.TieneAgua;
