@@ -28,7 +28,10 @@ namespace Inmobiliaria.API.Controller
         [HttpGet]
         public async Task<IActionResult> GetAll()
         {
+            // Público: solo las activas. El panel de administración (con sesión iniciada) ve también las inactivas.
             var propiedades = await _repository.GetAllAsync();
+            if (User.Identity?.IsAuthenticated != true)
+                propiedades = propiedades.Where(p => p.Activa).ToList();
             return Ok(propiedades);
         }
 

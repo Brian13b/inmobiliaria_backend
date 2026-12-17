@@ -33,7 +33,7 @@ El proyecto está estructurado para garantizar el bajo acoplamiento y la alta co
     ```
 
 2.  **Configurar Variables de Entorno:**
-    Renombrar `appsettings.json.example` a `appsettings.json` y configurar la cadena de conexión de Supabase y claves JWT.
+    Configurar `appsettings.json` (o variables de entorno) con la cadena de conexión de Supabase y claves JWT.
     ```json
     "ConnectionStrings": {
       "DefaultConnection": "Host=aws-0-us-west-2.pooler.supabase.com;Port=6543;Database=postgres;..."
