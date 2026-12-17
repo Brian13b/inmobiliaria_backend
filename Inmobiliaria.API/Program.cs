@@ -122,6 +122,7 @@ _ = Task.Run(async () =>
     try
     {
         await DbSeeder.SeedAsync(context);
+        await SlugMigracion.NormalizarAsync(context);
     }
     catch (Exception ex)
     {
