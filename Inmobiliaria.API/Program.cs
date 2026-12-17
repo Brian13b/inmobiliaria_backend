@@ -4,10 +4,13 @@ using Inmobiliaria.Infrastructure.Data;
 using Inmobiliaria.Infrastructure.Repositories;
 using Inmobiliaria.Infrastructure.Services;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.HttpOverrides;
+using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
 using System.Text;
 using System.Text.Json.Serialization;
+using System.Threading.RateLimiting;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -44,14 +47,48 @@ builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen();
 builder.Services.AddScoped<IFotoService, CloudinaryService>();
 
+// CORS: solo el sitio de producción (y localhost para desarrollo).
+// Para sumar otros orígenes (por ejemplo una vista previa de Vercel) usar la variable de entorno
+// Cors__AllowedOrigins__0, Cors__AllowedOrigins__1, ...
+var origenesPermitidos = new[]
+{
+    "https://www.inmobiliariabottazzi.com.ar",
+    "https://inmobiliariabottazzi.com.ar",
+    "http://localhost:5173",
+    "http://localhost:4173"
+}.Concat(builder.Configuration.GetSection("Cors:AllowedOrigins").Get<string[]>() ?? Array.Empty<string>())
+ .ToArray();
+
 builder.Services.AddCors(options =>
 {
     options.AddPolicy("NuevaPolitica", app =>
     {
-        app.AllowAnyOrigin()
+        app.WithOrigins(origenesPermitidos)
            .AllowAnyHeader()
            .AllowAnyMethod();
     });
+});
+
+// Railway pasa el tráfico por un proxy: se usa la IP real del visitante para limitar intentos.
+builder.Services.Configure<ForwardedHeadersOptions>(options =>
+{
+    options.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;
+    options.KnownNetworks.Clear();
+    options.KnownProxies.Clear();
+});
+
+// Límites por IP: login (fuerza bruta) y envío de mensajes (spam).
+builder.Services.AddRateLimiter(options =>
+{
+    options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+
+    static RateLimitPartition<string> PorIp(HttpContext ctx, int permisos, TimeSpan ventana) =>
+        RateLimitPartition.GetFixedWindowLimiter(
+            ctx.Connection.RemoteIpAddress?.ToString() ?? "desconocida",
+            _ => new FixedWindowRateLimiterOptions { PermitLimit = permisos, Window = ventana, QueueLimit = 0 });
+
+    options.AddPolicy("login", ctx => PorIp(ctx, 10, TimeSpan.FromMinutes(5)));
+    options.AddPolicy("mensajes", ctx => PorIp(ctx, 5, TimeSpan.FromMinutes(10)));
 });
 
 var app = builder.Build();
@@ -62,7 +99,11 @@ if (app.Environment.IsDevelopment())
     app.UseSwaggerUI();
 }
 
+app.UseForwardedHeaders();
+
 app.UseCors("NuevaPolitica");
+
+app.UseRateLimiter();
 
 app.UseStaticFiles();
 

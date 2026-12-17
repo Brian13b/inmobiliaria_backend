@@ -2,6 +2,7 @@
 using Inmobiliaria.Infrastructure.Data;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.EntityFrameworkCore;
 
 namespace Inmobiliaria.API.Controllers
@@ -18,6 +19,7 @@ namespace Inmobiliaria.API.Controllers
         }
 
         [HttpPost]
+        [EnableRateLimiting("mensajes")]
         public async Task<IActionResult> Enviar([FromBody] Mensaje mensaje)
         {
             mensaje.FechaEnvio = DateTime.UtcNow;
