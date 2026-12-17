@@ -1,4 +1,5 @@
 ﻿using Inmobiliaria.Domain.Entities;
+using Inmobiliaria.Domain.Models;
 
 namespace Inmobiliaria.Domain.Interfaces
 {
@@ -7,6 +8,7 @@ namespace Inmobiliaria.Domain.Interfaces
         Task<List<Propiedad>> GetAllAsync();
         Task<Propiedad?> GetByIdAsync(int id);
         Task<IEnumerable<Propiedad>> GetActivasAsync();
+        Task<List<PropiedadListado>> GetListadoAsync();
 
         Task<Propiedad> AddAsync(Propiedad propiedad);
         Task UpdateAsync(Propiedad propiedad);

@@ -6,6 +6,8 @@ using Inmobiliaria.Infrastructure.Services;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.AspNetCore.RateLimiting;
+using Microsoft.AspNetCore.ResponseCompression;
+using Inmobiliaria.API.Filters;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
 using System.Text;
@@ -44,6 +46,16 @@ builder.Services.AddControllers()
     });
 
 builder.Services.AddEndpointsApiExplorer();
+
+// Caché en memoria del listado y compresión de las respuestas (Brotli/Gzip)
+builder.Services.AddMemoryCache();
+builder.Services.AddScoped<InvalidarListadoFilter>();
+builder.Services.AddResponseCompression(options =>
+{
+    options.EnableForHttps = true;
+    options.Providers.Add<BrotliCompressionProvider>();
+    options.Providers.Add<GzipCompressionProvider>();
+});
 builder.Services.AddSwaggerGen();
 builder.Services.AddScoped<IFotoService, CloudinaryService>();
 
@@ -100,6 +112,8 @@ if (app.Environment.IsDevelopment())
 }
 
 app.UseForwardedHeaders();
+
+app.UseResponseCompression();
 
 app.UseCors("NuevaPolitica");
 

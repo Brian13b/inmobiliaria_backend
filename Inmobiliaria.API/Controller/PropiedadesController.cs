@@ -1,9 +1,11 @@
 ﻿using Inmobiliaria.API.DTOs;
+using Inmobiliaria.API.Filters;
 using Inmobiliaria.Domain.Entities;
 using Inmobiliaria.Domain.Interfaces;
 using Inmobiliaria.Domain.Helpers;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.Extensions.Caching.Memory;
 using Microsoft.IdentityModel.Logging;
 
 
@@ -11,13 +13,16 @@ namespace Inmobiliaria.API.Controller
 {
     [Route("api/[controller]")]
     [ApiController]
+    [ServiceFilter(typeof(InvalidarListadoFilter))]
     public class PropiedadesController : ControllerBase
     {
         private readonly IPropiedadRepository _repository;
+        private readonly IMemoryCache _cache;
 
-        public PropiedadesController(IPropiedadRepository repository)
+        public PropiedadesController(IPropiedadRepository repository, IMemoryCache cache)
         {
             _repository = repository;
+            _cache = cache;
         }
 
         [HttpGet]
@@ -51,6 +56,22 @@ namespace Inmobiliaria.API.Controller
             if (propiedad == null) return NotFound("Propiedad no encontrada");
 
             return Ok(propiedad);
+        }
+
+        /// <summary>
+        /// Listado liviano para Home, Ventas y Alquileres: solo los campos de la tarjeta y la primera foto.
+        /// Se guarda en memoria hasta 5 minutos (se borra al editar una propiedad) y el navegador lo reutiliza 60 s.
+        /// </summary>
+        [HttpGet("listado")]
+        [ResponseCache(Duration = 60)]
+        public async Task<IActionResult> GetListado()
+        {
+            var lista = await _cache.GetOrCreateAsync(CacheKeys.ListadoPropiedades, entry =>
+            {
+                entry.AbsoluteExpirationRelativeToNow = TimeSpan.FromMinutes(5);
+                return _repository.GetListadoAsync();
+            });
+            return Ok(lista);
         }
 
         [HttpGet("activas")]

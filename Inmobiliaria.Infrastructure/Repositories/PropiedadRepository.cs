@@ -1,4 +1,5 @@
 ﻿using Inmobiliaria.Domain.Entities;
+using Inmobiliaria.Domain.Models;
 using Inmobiliaria.Domain.Interfaces;
 using Inmobiliaria.Infrastructure.Data;
 using Microsoft.EntityFrameworkCore;
@@ -26,6 +27,40 @@ namespace Inmobiliaria.Infrastructure.Repositories
             return await _context.Propiedades
                                  .Include(p => p.Imagenes.OrderBy(i => i.Orden))
                                  .FirstOrDefaultAsync(p => p.Id == id);
+        }
+
+        public async Task<List<PropiedadListado>> GetListadoAsync()
+        {
+            // Proyección: la base solo devuelve los campos de la tarjeta y la primera foto
+            return await _context.Propiedades
+                .Where(p => p.Activa)
+                .OrderByDescending(p => p.FechaCreacion)
+                .Select(p => new PropiedadListado
+                {
+                    Id = p.Id,
+                    Slug = p.Slug,
+                    Titulo = p.Titulo,
+                    Tipo = (int)p.Tipo,
+                    EstadoOperacion = p.EstadoOperacion,
+                    Precio = p.Precio,
+                    Moneda = p.Moneda,
+                    Direccion = p.Direccion,
+                    Barrio = p.Barrio,
+                    Ciudad = p.Ciudad,
+                    Ambientes = p.Ambientes,
+                    Dormitorios = p.Dormitorios,
+                    Baños = p.Baños,
+                    Cocheras = p.Cocheras,
+                    SuperficieTotal = p.SuperficieTotal,
+                    PagaExpensas = p.PagaExpensas,
+                    PagaTasas = p.PagaTasas,
+                    EsDestacada = p.EsDestacada,
+                    FechaCreacion = p.FechaCreacion,
+                    Imagenes = p.Imagenes.OrderBy(i => i.Orden).Take(1)
+                        .Select(i => new ImagenListado { Id = i.Id, Url = i.Url, PropiedadId = i.PropiedadId })
+                        .ToList()
+                })
+                .ToListAsync();
         }
 
         public async Task<IEnumerable<Propiedad>> GetActivasAsync()
